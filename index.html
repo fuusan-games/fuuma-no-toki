@@ -55,7 +55,8 @@ body.calm #vignette,body.calm .altar .seal svg{animation:none!important}
 @keyframes spinr{to{transform:rotate(360deg)}}
 .seal .glow{stroke:var(--sealc,#9a6cff);filter:drop-shadow(0 0 4px var(--sealc,#9a6cff))}
 .seal .rune{fill:var(--sealc,#9a6cff);font-size:8.6px;letter-spacing:.6px;opacity:.75;font-family:var(--serif)}
-#cine.win .seal .rune{fill:#ffe08a}
+#cine.win .seal .rune,#cine.perfect .seal .rune{fill:#ffe08a}
+#cine.perfect .seal .rune{fill:#fff6c8}
 .seal .crack{stroke:#ff4256;stroke-width:1.6;fill:none;opacity:0;filter:drop-shadow(0 0 3px #ff2740);transition:opacity .8s}
 .seal .demon{position:absolute;left:50%;top:50%;transform:translate(-50%,-52%);font-size:calc(var(--seal-size,320px)*.30);line-height:1;
   filter:drop-shadow(0 0 calc(4px + var(--dng)*26px) rgba(255,30,50,calc(.25 + var(--dng)*.75))) brightness(calc(.55 + var(--dng)*.4)) saturate(calc(.6 + var(--dng)*.7)) hue-rotate(calc(var(--dng)*38deg));transition:filter .8s}
@@ -118,6 +119,8 @@ input.txt:focus{outline:none;border-color:var(--gold)}
 .topbar{display:flex;align-items:center;gap:5px;padding:7px 0 5px;flex:none}
 .chipx{font-size:12px;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.08);padding:4px 8px;border-radius:999px;white-space:nowrap}
 .chipx b{color:var(--gold2);font-family:var(--num);font-size:14px}
+.chipx.near{border-color:var(--gold);box-shadow:0 0 10px rgba(232,198,106,.45);color:var(--gold2)}
+.sealhint{margin-top:4px;font-size:11.5px;font-weight:800;color:var(--gold2);letter-spacing:.3px}
 .iconbtn{padding:5px 9px;border-radius:999px;font-size:13px;font-weight:800;background:rgba(255,255,255,.07);border:1px solid var(--line);white-space:nowrap;min-width:34px}
 .spacer{flex:1}
 #players{flex:none;display:flex;gap:5px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
@@ -214,7 +217,7 @@ input.txt:focus{outline:none;border-color:var(--gold)}
 .siglist button .ic{font-size:24px;width:32px;text-align:center}
 .siglist button.on{border-color:var(--gold);background:rgba(232,198,106,.15)}
 /* ---------- シネマティック ---------- */
-#cine{position:fixed;inset:0;z-index:70;display:none;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;text-align:center;padding:20px}
+#cine{position:fixed;inset:0;z-index:70;display:none;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;text-align:center;padding:20px;max-width:none;width:auto}
 #cine.active{display:flex}
 #cine .stagebox{position:relative;width:min(92vw,400px);aspect-ratio:1}
 #cine .seal{position:absolute;inset:0;max-width:none;--seal-size:min(92vw,400px)}
@@ -249,6 +252,15 @@ input.txt:focus{outline:none;border-color:var(--gold)}
 #cine.win .seal .eyes{display:none}
 #cine.win .l{color:#ffe7a3;text-shadow:0 0 14px #c9962a}
 #cine.win .l2{color:#fff8dc;text-shadow:0 0 18px #ffd34d,0 0 40px #e8a92a}
+/* perfect seal: richer gold than a normal seal */
+#cine.perfect{background:radial-gradient(circle at 50% 38%,#5a4310,#120c04 68%)}
+#cine.perfect::before{background:repeating-conic-gradient(from 0deg,rgba(255,244,190,.28) 0 7deg,transparent 7deg 16deg)}
+#cine.perfect::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 42%,rgba(255,246,200,.28),transparent 55%);animation:pulseglow 2.4s ease-in-out infinite}
+@keyframes pulseglow{50%{opacity:.55}}
+#cine.perfect .seal .glow{stroke:#fff1b8;filter:drop-shadow(0 0 18px #ffe08a)}
+#cine.perfect .l{color:#fff4c4;text-shadow:0 0 16px #e8c66a}
+#cine.perfect .l2{font-size:36px;color:#fff;text-shadow:0 0 22px #ffe08a,0 0 48px #ffd34d}
+#cine.sealed .l2{letter-spacing:10px}
 #cine .l.show,#cine .score.show,#cine .closebtn.show{animation:lin .9s forwards}
 @keyframes lin{0%{opacity:0;transform:translateY(10px);letter-spacing:8px}100%{opacity:1;transform:none}}
 .spark{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff2b0;box-shadow:0 0 8px #ffd34d;pointer-events:none;animation:sparkup linear forwards}
@@ -261,6 +273,9 @@ input.txt:focus{outline:none;border-color:var(--gold)}
 .rtitle.lost .big{filter:hue-rotate(45deg) saturate(1.3) brightness(.9) drop-shadow(0 0 14px #ff1a2e)}
 .rtitle h1{margin:6px 0 2px;font-size:30px;font-family:var(--serif);letter-spacing:3px}
 .rtitle.lost h1{color:#ff6b78;text-shadow:0 0 14px #ff1a2e}.rtitle.won h1{color:var(--gold2);text-shadow:0 0 14px #e8a92a}
+.rtitle.perfect h1{color:#fff6c8;text-shadow:0 0 18px #ffe08a,0 0 36px #e8a92a}
+.rtitle.perfect .rank,.rtitle.sealed .rank{border-color:var(--gold)}
+.rtitle.sealed h1{color:#ffe7a3}
 .rtitle p{margin:4px 0;font-size:14px;color:var(--dim)}
 .scorebig{text-align:center;font-size:14px;margin:6px 0}.scorebig b{font-family:var(--num);font-size:40px;color:var(--gold2)}
 .rank{display:inline-block;margin-top:4px;padding:3px 14px;border-radius:999px;font-weight:900;font-family:var(--serif);letter-spacing:2px;border:1px solid var(--gold);color:var(--gold2)}
@@ -281,10 +296,29 @@ input.txt:focus{outline:none;border-color:var(--gold)}
 #turnBanner.show{animation:tb 1.6s ease-out}
 @keyframes tb{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%)}}
 @media (max-height:740px){.pile{min-height:128px}.pile .card{height:min(22vw,84px)}#log{height:22px}.reacts button{font-size:18px;padding:3px 0}.endbtn{min-height:46px}}
+@media (max-height:500px){
+  #cine{padding:8px 12px;justify-content:flex-start;overflow-y:auto}
+  #cine .stagebox{width:min(42vh,200px)}
+  #cine .l1{font-size:14px}#cine .l2,#cine.perfect .l2{font-size:24px;margin:2px 0}#cine .l3{font-size:12px}
+  #cine .lines{min-height:0;margin-top:2px}
+  #cine .score{margin-top:4px}#cine .score b{font-size:22px}
+  #cine .closebtn{margin-top:8px;padding:10px}
+  .rtitle{margin:8px 0 2px}.rtitle .big{font-size:40px}.rtitle h1{font-size:24px}
+  .scorebig b{font-size:32px}
+  .topbar{flex-wrap:wrap}
+}
+@media (max-width:400px){
+  .topbar{gap:4px}
+  .chipx{padding:3px 6px;font-size:11px}
+  .logo h1{letter-spacing:3px}
+  #cine .l2,#cine.perfect .l2{font-size:28px}
+}
+body.calm #cine.perfect::after,body.calm #cine.perfect::before{animation:none!important}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
   #cine .l,#cine .score,#cine .closebtn{opacity:1!important}
-  #cine.win .seal .demon{opacity:0}
+  #cine.win .seal .demon,#cine.perfect .seal .demon{opacity:0}
+  #cine.perfect::after,#cine.perfect::before{animation:none!important}
 }
 #lobbyReqBar{position:fixed;left:50%;top:calc(52px + env(safe-area-inset-top));transform:translateX(-50%);z-index:85;width:min(520px,calc(100% - 20px));display:none;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;
   background:#eef0ff;color:#2a2a4a;border:2px solid #8f99ff;border-radius:14px;padding:7px 9px;font-size:13px;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.3)}
@@ -329,6 +363,7 @@ input.txt:focus{outline:none;border-color:var(--gold)}
       <h1>封魔の刻</h1>
       <div class="sub">― 悪魔を目覚めさせるな ―</div>
       <p>みんなで封印の札をつなぎ、悪魔の復活を食い止めろ（1〜5人・協力）</p>
+      <p>残り10枚以下で手番が止まったら<b>封印</b>、0枚なら<b>完全封印</b>。11枚以上残ると悪魔復活。</p>
     </div>
     <div class="box">
       <h2>あなたの名前</h2>
@@ -387,6 +422,7 @@ input.txt:focus{outline:none;border-color:var(--gold)}
       <span style="font-size:18px">👿</span>
       <span class="chipx">部屋 <b id="codeChip"></b></span>
       <span class="chipx">山札 <b id="deckNum"></b></span>
+      <span class="chipx" id="leftChip">残り <b id="leftNum"></b></span>
       <span class="spacer"></span>
       <button class="iconbtn" id="sndBtn" aria-label="効果音">🔊</button>
       <button class="iconbtn" id="rulesBtn2">ルール</button>
@@ -479,8 +515,10 @@ input.txt:focus{outline:none;border-color:var(--gold)}
     </ul>
     <h3>決着</h3>
     <ul>
-      <li>すべての札を置ききれば<b>封印完了</b>（完全勝利）。</li>
-      <li>手番の人が必要な枚数を置けなくなったら、<b>悪魔が復活</b>してしまいます。残った札（山札＋全員の手札）が少ないほど好成績。10枚以下なら「見事！」。</li>
+      <li>残り札（山札＋全員の手札）が<b>10枚以下</b>になっても、ゲームは終わりません。0枚の<b>完全封印</b>を目指して続けられます。</li>
+      <li>すべての札を置ききった（残り0枚）ら、特別なクリア<b>完全封印</b>。</li>
+      <li>手番の人が必要な枚数を置けなくなったとき、残りが<b>1〜10枚</b>ならクリア<b>封印</b>。残り何枚で封じたかも記録されます。</li>
+      <li>同じときに残りが<b>11枚以上</b>なら、<b>悪魔復活</b>（敗北）です。</li>
     </ul>
     <h3>復活ゲージ</h3>
     <ul><li>列の余裕・置けない札の数・手番の人の苦しさから、悪魔の目覚めの近さを表します（おおよその目安です）。</li></ul>
