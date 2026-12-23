@@ -134,7 +134,13 @@
           o.connect(fl); fl.connect(g); g.connect(master); o.start(t0); o.stop(t0 + 5.6); });
         noise(1.6, 0.5, 900, 1.9); tone(55, 2.2, 'sine', 0.55, 25, 1.9);
       },
-      win: function () { [262, 330, 392, 523, 659, 784, 1047].forEach(function (f, i) { tone(f, 2.2, 'sine', 0.1, null, i * 0.16); }); [131, 196, 262].forEach(function (f) { tone(f, 3.4, 'triangle', 0.07, null, 1.2); }); }
+      win: function () { [262, 330, 392, 523, 659, 784, 1047].forEach(function (f, i) { tone(f, 2.2, 'sine', 0.1, null, i * 0.16); }); [131, 196, 262].forEach(function (f) { tone(f, 3.4, 'triangle', 0.07, null, 1.2); }); },
+      perfect: function () {
+        [196, 247, 294, 392, 494, 587, 784, 988, 1175, 1568].forEach(function (f, i) { tone(f, 2.6, 'sine', 0.11, null, i * 0.13); });
+        [98, 147, 196, 294].forEach(function (f, i) { tone(f, 4.2, 'triangle', 0.08, null, 0.9 + i * 0.08); });
+        [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, 1.8, 'sine', 0.07, f * 1.01, 1.6 + i * 0.11); });
+        noise(1.1, 0.06, 7000, 1.4);
+      }
     };
   })();
   function syncSwitches() {
@@ -166,7 +172,10 @@
   function startHost(name, resumeRoom) {
     document.body.classList.add('is-host');
     host = { room: resumeRoom || newRoom(name), conns: {}, lastSeen: {}, lastReact: {}, tries: 0, opened: false, resuming: !!resumeRoom };
-    if (resumeRoom) host.room.seats.forEach(function (s) { if (s.kind === 'remote') s.connected = false; });
+    if (resumeRoom) {
+      host.room.seats.forEach(function (s) { if (s.kind === 'remote') s.connected = false; });
+      if (host.room.G) normalizeEnd(host.room.G);
+    }
     connecting(true, '結界を張っています…', 'シグナリングサーバーに接続中');
     openHostPeer();
     setInterval(hostHeartbeat, 2000);
@@ -282,16 +291,46 @@
     R.phase = 'play'; R.sig = [{}, {}, {}, {}]; R.reacts = []; R.log = [];
     addLog('🕯️ 封印の儀が始まった。' + nameOf(S.currentPid(R.G)) + 'から');
     R.ev = { id: ++R.evId, type: 'start' };
+    debugForceEnd();
     syncOver();
     hostBroadcast();
   }
+  function endKind(end) {
+    if (!end) return 'revive';
+    if (end.kind === 'perfect' || end.kind === 'seal' || end.kind === 'revive') return end.kind;
+    return S.outcome(end.left).kind;
+  }
+  function normalizeEnd(G) {
+    if (!G || !G.end || G.phase === 'play') return;
+    var o = S.outcome(G.end.left);
+    G.end.kind = o.kind; G.end.won = o.won; G.phase = o.won ? 'won' : 'lost';
+  }
+  function debugForceEnd() {   // テスト用：?end=perfect|seal|revive（ホストのURLのみ）
+    var kind = Q.get('end'), R = host.room, G = R.G;
+    if (!G || (kind !== 'perfect' && kind !== 'seal' && kind !== 'revive')) return;
+    var left = kind === 'perfect' ? 0 : kind === 'seal' ? 7 : 18;
+    G.pids.forEach(function (p) { G.hands[p] = []; });
+    G.played = 0;
+    if (left === 0) { G.deck = []; S.checkWin(G); }
+    else {
+      var stuck = [];
+      for (var c = 40; stuck.length < left && c <= 70; c++) stuck.push(c);
+      G.piles = [{ d: 'up', t: 99, n: 20 }, { d: 'up', t: 98, n: 20 }, { d: 'down', t: 2, n: 20 }, { d: 'down', t: 3, n: 20 }];
+      G.hands[S.currentPid(G)] = stuck;
+      G.deck = [];
+      S.checkStuck(G);
+    }
+  }
   function syncOver() {
     var R = host.room, G = R.G;
-    if (G.phase === 'play') return;
+    if (!G || G.phase === 'play') return;
+    normalizeEnd(G);
     R.phase = 'over';
-    if (G.end.won) addLog('✨ 封印完了！ 悪魔は再び眠りについた');
+    var kind = endKind(G.end);
+    if (kind === 'perfect') addLog('✨ 完全封印！ すべての札を納め、悪魔は永き眠りについた');
+    else if (kind === 'seal') addLog('🔒 封印成功！ 残り' + G.end.left + '枚で悪魔を封じ込めた');
     else addLog('👿 ' + nameOf(G.end.stuck) + 'は札を置けなかった… 悪魔が復活した（残り' + G.end.left + '枚）');
-    R.ev = { id: ++R.evId, type: 'over', won: G.end.won };
+    R.ev = { id: ++R.evId, type: 'over', won: G.end.won, kind: kind, left: G.end.left };
   }
   function hostAct(seat, m, conn) {
     var R = host.room, G = R.G;
@@ -344,7 +383,8 @@
     v.danger = R.danger; v.sig = R.sig; v.remaining = S.remaining(G); v.total = G.total;
     v.hand = (G.hands[sid] || []).slice();                // 自分の手札だけ
     if (R.phase === 'over') {
-      v.end = { won: G.end.won, left: G.end.left, rating: S.rating(G.end.left), stuck: G.end.stuck || null, need: G.end.need || 0, played: G.end.played || 0,
+      normalizeEnd(G);
+      v.end = { won: G.end.won, kind: endKind(G.end), left: G.end.left, rating: S.rating(G.end.left), stuck: G.end.stuck || null, need: G.end.need || 0, played: G.end.played || 0,
         turns: G.turns, plays: G.history.length, backs: G.backs, maxJump: G.history.reduce(function (a, h) { return h.back ? a : Math.max(a, h.jump); }, 0) };
       v.reveal = { hands: G.hands, deckLeft: G.deck.length };   // 決着後だけ公開
     }
@@ -622,6 +662,9 @@
   function seatName(v, sid) { var s = v.seats.filter(function (x) { return x.sid === sid; })[0]; return s ? s.name : '?'; }
   function renderPlay(v) {
     $('codeChip').textContent = v.code; $('deckNum').textContent = v.deckCount;
+    if ($('leftNum')) $('leftNum').textContent = v.remaining;
+    var leftChip = $('leftChip');
+    if (leftChip) leftChip.classList.toggle('near', v.phase === 'play' && v.remaining > 0 && v.remaining <= S.SEAL_LIMIT);
     var st = setDanger(v.danger);
     $('gaugeBar').style.width = v.danger + '%'; $('gaugePct').textContent = v.danger + '%';
     if (st !== lastStage) {
@@ -665,6 +708,9 @@
     else if (myTurn) $('status').innerHTML = v.played < v.min ? 'あなたの番：あと<b>' + (v.min - v.played) + '枚</b>以上置こう' + (selCard == null ? '（札をタップ）' : '') : '置けました！ 手番を終えるか、さらに置いてもOK';
     else if (cur && !cur.connected) $('status').innerHTML = esc(cur.name) + 'の再接続を待っています<span class="dots"></span>';
     else $('status').innerHTML = (cur ? esc(cur.name) + 'の番' + (v.played ? '（' + v.played + '枚置いた）' : '') : '') + '<span class="dots"></span>';
+    if (v.phase === 'play' && v.remaining > 0 && v.remaining <= S.SEAL_LIMIT) {
+      $('status').innerHTML += '<div class="sealhint">残り' + v.remaining + '枚 ― 封印圏内。完全封印（0枚）を目指して続行できます</div>';
+    }
     $('endBtn').disabled = !(myTurn && v.played >= v.min && actSent !== v.gid + ':' + v.mv);
     $('endBtn').textContent = v.deckCount > 0 ? '手番を終える（札を補充）' : '手番を終える';
     var hb = $('hostbar');
@@ -699,7 +745,7 @@
         if (!calm()) { var c = $('play').querySelector('.col'); c.classList.remove('shakeit'); void c.offsetWidth; c.classList.add('shakeit'); setTimeout(function () { c.classList.remove('shakeit'); }, 600); }
       } else SND.place();
     } else if (ev.type === 'over') {
-      var key = v.gid + ':' + (ev.won ? 'w' : 'l');
+      var key = v.gid + ':' + (ev.kind || (ev.won ? 'w' : 'l'));
       if (cineShown !== key) { cineShown = key; playCine(v); }
     }
   }
@@ -709,27 +755,31 @@
   function hideCine() { cineTimers.forEach(clearTimeout); cineTimers = []; $('cine').className = ''; [].forEach.call($('cine').querySelectorAll('.spark,.ember'), function (e) { e.remove(); }); }
   function playCine(v) {
     hideCine();
-    var won = v.end.won, c = $('cine'), k = TURBO ? 0.35 : 1;
-    var L = won ? ['最後の札が納められた……', '封 印 完 了', '悪魔は再び、永き眠りについた']
+    var kind = endKind(v.end), won = kind !== 'revive', perfect = kind === 'perfect', c = $('cine'), k = TURBO ? 0.35 : 1;
+    var L = perfect ? ['最後の札が納められた……', '完 全 封 印', 'すべての札が封じられ、悪魔は永き眠りについた']
+      : kind === 'seal' ? ['残った札はわずか……', '封　　印', '残り' + v.end.left + '枚で悪魔を封じ込めた']
       : ['封印が……砕ける……', '悪 魔 復 活', '👿「……ようやく、目覚めの時だ」'];
     c.querySelector('.l1').textContent = L[0]; c.querySelector('.l2').textContent = L[1]; c.querySelector('.l3').textContent = L[2];
-    $('cineScore').innerHTML = won ? '残った札 <b>0</b> 枚 ― ' + v.end.rating.label : '残った札 <b>' + v.end.left + '</b> 枚 ― ' + v.end.rating.label;
+    $('cineScore').innerHTML = '残った札 <b>' + v.end.left + '</b> 枚 ― ' + v.end.rating.label;
     [].forEach.call(c.querySelectorAll('.l,.score,.closebtn'), function (e) { e.classList.remove('show'); });
-    c.className = 'active ' + (won ? 'win' : 'lose');
-    c.querySelector('.seal').style.setProperty('--dng', won ? '0.5' : '1');
+    c.className = 'active ' + (perfect ? 'win perfect' : won ? 'win sealed' : 'lose');
+    c.querySelector('.seal').style.setProperty('--dng', won ? (perfect ? '0.2' : '0.45') : '1');
     void c.offsetWidth; c.classList.add('go');
-    if (won) SND.win(); else { SND.lose(); vibrate([100, 60, 200, 80, 400]); }
+    if (perfect) { SND.perfect(); flash('gold'); vibrate([40, 40, 40, 40, 80]); }
+    else if (won) { SND.win(); flash('gold'); vibrate([50, 40, 70]); }
+    else { SND.lose(); vibrate([100, 60, 200, 80, 400]); }
     var at = function (ms, fn) { cineTimers.push(setTimeout(fn, ms * k)); };
     at(900, function () { c.querySelector('.l1').classList.add('show'); });
-    at(won ? 2600 : 2300, function () { c.querySelector('.l2').classList.add('show'); if (!won) flash('red'); });
+    at(won ? 2600 : 2300, function () { c.querySelector('.l2').classList.add('show'); if (!won) flash('red'); else if (perfect) flash('gold'); });
     at(won ? 3600 : 3400, function () { c.querySelector('.l3').classList.add('show'); });
     at(4300, function () { $('cineScore').classList.add('show'); });
     at(5000, function () { $('cineClose').classList.add('show'); });
     // 粒子
-    var n = calm() ? 0 : 36;
+    var n = calm() ? 0 : perfect ? 56 : 36;
     for (var i = 0; i < n; i++) at(Math.random() * 4000 + (won ? 1500 : 1800), function () {
       var p = document.createElement('div'); p.className = won ? 'spark' : 'ember';
       p.style.left = Math.random() * 100 + 'vw'; p.style.top = (60 + Math.random() * 40) + 'vh'; p.style.animationDuration = (2 + Math.random() * 2.5) + 's';
+      if (perfect) { p.style.width = p.style.height = (6 + Math.random() * 5) + 'px'; }
       c.appendChild(p); setTimeout(function () { p.remove(); }, 5000);
     });
   }
@@ -738,16 +788,18 @@
 
   function renderResult(v) {
     show('result');
-    var e = v.end, won = e.won;
-    $('rHead').className = 'rtitle ' + (won ? 'won' : 'lost');
-    $('rIcon').textContent = won ? '✨' : '👿';
-    $('rTitle').textContent = won ? '封印完了' : '悪魔が復活した';
-    $('rText').textContent = won ? 'すべての札を納めきった！ 悪魔は永き眠りについた。' : seatName(v, e.stuck) + 'は' + (e.played ? (e.played + 1) + '枚目' : '1枚も') + '置けなかった… ' + e.rating.text;
+    var e = v.end, kind = endKind(e), won = kind !== 'revive';
+    $('rHead').className = 'rtitle ' + (kind === 'perfect' ? 'won perfect' : won ? 'won sealed' : 'lost');
+    $('rIcon').textContent = kind === 'perfect' ? '🌟' : won ? '🔒' : '👿';
+    $('rTitle').textContent = kind === 'perfect' ? '完全封印' : won ? '封印成功' : '悪魔が復活した';
+    $('rText').textContent = kind === 'perfect' ? 'すべての札を納めきった！ 悪魔は永き眠りについた。'
+      : won ? '残り' + e.left + '枚で封印に成功した。' + e.rating.text
+      : seatName(v, e.stuck) + 'は' + (e.played ? (e.played + 1) + '枚目' : '1枚も') + '置けなかった… ' + e.rating.text;
     $('rScore').innerHTML = '残った札 <b>' + e.left + '</b> 枚<br><span class="rank">' + e.rating.label + '</span>';
     $('rStats').innerHTML = '手番の数：' + e.turns + '　置いた札：' + e.plays + '枚<br>逆流の術：' + e.backs + '回　いちばん大きな跳び：' + e.maxJump +
       '<br>列の最終：' + v.piles.map(function (p, i) { return PILE_LABEL[i] + ' ' + p.t; }).join('　');
     var R = v.reveal || { hands: {}, deckLeft: 0 };
-    $('revealWrap').style.display = won ? 'none' : '';
+    $('revealWrap').style.display = kind === 'perfect' ? 'none' : '';
     $('revealBox').innerHTML = v.seats.map(function (s) {
       var h = R.hands[s.sid] || [];
       return '<div class="rev-row"><span class="rn">' + esc(s.name) + '</span><span class="rev-cards">' + (h.length ? h.map(function (c) { return '<span class="mini">' + c + '</span>'; }).join('') : '<span style="color:var(--dim);font-size:12px">なし</span>') + '</span></div>';
@@ -796,7 +848,8 @@
     view: null, received: received,
     role: function () { return host ? 'host' : client ? 'client' : 'none'; },
     hostRoom: function () { return host ? host.room : null; },
-    sendRaw: function (m) { if (client && client.conn) client.conn.send(m); }
+    sendRaw: function (m) { if (client && client.conn) client.conn.send(m); },
+    rebroadcast: function () { if (host) hostBroadcast(); }
   };
   renderTitle();
 

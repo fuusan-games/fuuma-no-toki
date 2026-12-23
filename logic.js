@@ -68,13 +68,27 @@
   function skipEmpty(G) {
     for (var k = 0; k < G.pids.length; k++) { if (G.hands[currentPid(G)].length) return; G.turnIdx = (G.turnIdx + 1) % G.pids.length; }
   }
-  function checkWin(G) { if (remaining(G) === 0) { G.phase = 'won'; G.end = { won: true, left: 0 }; return true; } return false; }
+  var SEAL_LIMIT = 10;   // 残りこの枚数以下で手番不能なら「封印」（クリア）
+  function outcome(left) {
+    left = left | 0;
+    if (left <= 0) return { won: true, kind: 'perfect', left: 0 };
+    if (left <= SEAL_LIMIT) return { won: true, kind: 'seal', left: left };
+    return { won: false, kind: 'revive', left: left };
+  }
+  function finish(G, extra) {
+    var o = outcome(remaining(G));
+    G.phase = o.won ? 'won' : 'lost';
+    G.end = { won: o.won, kind: o.kind, left: o.left };
+    if (extra) { G.end.stuck = extra.stuck; G.end.need = extra.need; G.end.played = extra.played; }
+    return o;
+  }
+  function checkWin(G) { if (remaining(G) === 0) { finish(G); return true; } return false; }
   function checkStuck(G) {
     if (G.phase !== 'play') return;
+    if (remaining(G) === 0) { finish(G); return; }
     var pid = currentPid(G);
     if (G.played < minPlays(G) && legalMoves(G, pid).length === 0) {
-      G.phase = 'lost';
-      G.end = { won: false, left: remaining(G), stuck: pid, need: minPlays(G), played: G.played };
+      finish(G, { stuck: pid, need: minPlays(G), played: G.played });
     }
   }
 
@@ -114,7 +128,8 @@
     while (hand.length < G.hs && G.deck.length) hand.push(G.deck.shift());
     hand.sort(function (a, b) { return a - b; });
     G.played = 0; G.moves++; G.turns++;
-    G.turnIdx = (G.turnIdx + 1) % G.pids.length; skipEmpty(G); checkStuck(G);
+    G.turnIdx = (G.turnIdx + 1) % G.pids.length; skipEmpty(G);
+    if (!checkWin(G)) checkStuck(G);
   }
 
   // ---- 危険度（復活ゲージ 0〜100）----
@@ -144,14 +159,16 @@
   function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
   function stage(d) { return d >= 82 ? 4 : d >= 65 ? 3 : d >= 45 ? 2 : d >= 25 ? 1 : 0; }
   function rating(left) {
-    if (left === 0) return { key: 'perfect', label: '完全封印', text: 'すべての札を使いきった！ 悪魔は永き眠りへ…' };
-    if (left <= 10) return { key: 'great', label: '見事！', text: '残り10枚以下。あと少しで完全封印だった！' };
-    if (left <= 25) return { key: 'good', label: 'おしい…', text: '封印はほころびたが、悪魔はまだ弱っている。' };
-    return { key: 'bad', label: '完敗', text: '悪魔の力が封印を上回った…' };
+    var o = outcome(left);
+    if (o.kind === 'perfect') return { key: 'perfect', label: '完全封印', text: 'すべての札を使いきった！ 悪魔は永き眠りへ…' };
+    if (o.kind === 'seal') return { key: 'seal', label: '封印', text: '残り' + o.left + '枚で悪魔を封じ込めた。完全封印まであと少し！' };
+    if (o.left <= 25) return { key: 'revive', label: '悪魔復活', text: '封印はほころび、悪魔が目覚めてしまった…' };
+    return { key: 'revive', label: '悪魔復活', text: '悪魔の力が封印を上回った…' };
   }
 
-  var api = { MIN: MIN, MAX: MAX, rngFrom: rngFrom, shuffle: shuffle, fullDeck: fullDeck, handSize: handSize, canPlace: canPlace, newGame: newGame,
+  var api = { MIN: MIN, MAX: MAX, SEAL_LIMIT: SEAL_LIMIT, rngFrom: rngFrom, shuffle: shuffle, fullDeck: fullDeck, handSize: handSize, canPlace: canPlace, newGame: newGame,
     currentPid: currentPid, minPlays: minPlays, remaining: remaining, legalMoves: legalMoves, canMeetMin: canMeetMin, play: play,
-    canEndTurn: canEndTurn, endTurn: endTurn, skipTurn: skipTurn, danger: danger, stage: stage, rating: rating };
+    canEndTurn: canEndTurn, endTurn: endTurn, skipTurn: skipTurn, checkWin: checkWin, checkStuck: checkStuck, outcome: outcome,
+    danger: danger, stage: stage, rating: rating };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SealGame = api;
 })(this);
